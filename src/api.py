@@ -31,7 +31,6 @@ class HeadHunterAPI(Parser):
         self.__headers = {"User-Agent": "HH-User-Agent"}
         self.__params = {"text": "", "page": 0, "per_page": 100}
         self.__vacancies = []
-        # super().__init__(file_worker)
 
     def __status_code(self) -> None:
         """Проверка подключения к API hh.ru"""

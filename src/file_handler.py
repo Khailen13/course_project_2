@@ -25,7 +25,7 @@ class FileHandler(ABC):
         pass
 
 
-class JSONSaver(FileHandler):
+class JSONFileHandler(FileHandler):
     """Класс для сохранения информации о вакансиях в JSON-файл."""
 
     def __init__(self):
@@ -46,7 +46,7 @@ class JSONSaver(FileHandler):
 
         vacancies = self.get_vacancies()
         if vacancy.__class__.__name__ == "Vacancy":
-            vacancy_is_in_database = self.__search_vacancy_in_local_database(vacancy)["found"]
+            vacancy_is_in_database = self.search_vacancy_in_local_database(vacancy)["found"]
             if not vacancy_is_in_database:
                 vacancy_data = dict()
                 vacancy_data["name"] = vacancy.name
@@ -62,7 +62,7 @@ class JSONSaver(FileHandler):
 
         vacancies = self.get_vacancies()
         if vacancy.__class__.__name__ == "Vacancy":
-            vacancy_in_database_info = self.__search_vacancy_in_local_database(vacancy)
+            vacancy_in_database_info = self.search_vacancy_in_local_database(vacancy)
             vacancy_is_in_database = vacancy_in_database_info["found"]
             if vacancy_is_in_database:
                 vacancy_index = vacancy_in_database_info["vacancy_index"]
@@ -70,7 +70,7 @@ class JSONSaver(FileHandler):
                 with open(self.__file_path, "w") as file:
                     json.dump(vacancies, file)
 
-    def __search_vacancy_in_local_database(self, input_vacancy: Vacancy) -> dict:
+    def search_vacancy_in_local_database(self, input_vacancy: Vacancy) -> dict:
         """Ищет входную вакансию в файле с вакансиями,
         возвращает словарь с информацией о наличии вакансии и позиции в списке"""
 
@@ -89,3 +89,11 @@ class JSONSaver(FileHandler):
         vacancy_index = vacancy_index if found_vacancy else None
         vacancy_in_database_info = {"found": found_vacancy, "vacancy_index": vacancy_index}
         return vacancy_in_database_info
+
+    def remove_database(self):
+        """Удаляет файл с вакансиями"""
+
+        try:
+            os.remove(self.__file_path)
+        except FileNotFoundError:
+            print("Файл отсутствует.")

@@ -11,22 +11,16 @@ class Vacancy:
     def __init__(self, name, url, salary_in_rubles, requirement):
         """Инициализация атрибутов"""
 
-        self.name = name
-        self.url = self.__url_validation(url)
-        self.salary_in_rubles = self.__salary_validation(salary_in_rubles)
-        self.requirement = requirement
-
-    def __eq__(self, other):
-        """Проверка условия: (зарплата_1 == зарплата_2) или (зарплата_1 == число)"""
-
-        other_avg_salary = self.__check_other_type(other)
-        return self.avg_salary() == other_avg_salary
-
-    def __ne__(self, other):
-        """Проверка условия: (зарплата_1 != зарплата_2) или (зарплата_1 != число)"""
-
-        other_avg_salary = self.__check_other_type(other)
-        return self.avg_salary() != other_avg_salary
+        self.name = name if name else "Без наименования"
+        self.requirement = requirement if requirement else "Требования не указаны"
+        try:
+            self.url = self.__url_validation(url)
+        except ValueError:
+            self.url = "Некорректная ссылка на вакансию hh.ru"
+        try:
+            self.salary_in_rubles = self.__salary_validation(salary_in_rubles)
+        except ValueError:
+            self.salary_in_rubles = "0 руб."
 
     def __lt__(self, other):
         """Проверка условия: (зарплата_1 < зарплата_2) или (зарплата_1 < число)"""
@@ -81,7 +75,7 @@ class Vacancy:
 
         # При несоответствующем виде записи
         else:
-            raise TypeError("Зарплата должна быть в виде положительного числа или диапазона.")
+            raise ValueError("Зарплата должна быть в виде положительного числа или диапазона.")
 
     def __url_validation(self, url) -> str:
         """Проверка формата ссылки вакансии"""
@@ -90,7 +84,7 @@ class Vacancy:
         if re.fullmatch(url_pattern, str(url)):
             return str(url)
         else:
-            return "ссылка не соответствует формату ссылки вакансии hh.ru"
+            raise ValueError("Cсылка не соответствует формату ссылки вакансии hh.ru")
 
     def avg_salary(self) -> float:
         """Выдает среднее значение зарплаты:
@@ -117,11 +111,7 @@ class Vacancy:
     def cast_to_object_list(cls, vacancies: list) -> list:
 
         # Получение курса валют для перевода зарплат в руб.
-        url = "https://www.cbr-xml-daily.ru//daily_json.js"
-        response = requests.get(url)
-        currency_rates = {}
-        if response.status_code == 200:
-            currency_rates = response.json().get("Valute")
+        currency_rates = cls.get_currency_rates()
 
         # Формирование списка объектов вакансий
         objects_list = []
@@ -132,24 +122,22 @@ class Vacancy:
                 name = vacancy.get("name")
                 url = vacancy.get("alternate_url")
 
-                # Проверка наличия ключей зарплаты
-                if vacancy.get("salary"):
-                    salary_start = vacancy["salary"].get("from")
-                    salary_stop = vacancy["salary"].get("to")
-                    salary_currency_original = vacancy["salary"].get("currency")
-                else:
-                    salary_start, salary_stop, salary_currency_original = None, None, None
+                # Крайние значения диапазона зарплаты и валюта
+                salary_start = cls.get_nested_dictionary_value(vacancy, ["salary", "from"])
+                salary_stop = cls.get_nested_dictionary_value(vacancy, ["salary", "to"])
+                salary_currency_original = cls.get_nested_dictionary_value(vacancy, ["salary", "currency"])
 
                 # Перевод зарплаты в рубли
                 if salary_currency_original not in ["RUR", None]:
-                    if salary_currency_original in currency_rates:
-                        currency_value = currency_rates[salary_currency_original].get("Value")
-                        currency_nominal = currency_rates[salary_currency_original].get("Nominal")
-                        currency_rate = currency_value / currency_nominal
-                        if salary_start:
-                            salary_start = round((salary_start * currency_rate), 2)
-                        if salary_stop:
-                            salary_stop = round((salary_stop * currency_rate), 2)
+                    currency_value = cls.get_nested_dictionary_value(
+                        currency_rates, [salary_currency_original, "Value"]
+                    )
+                    currency_nominal = cls.get_nested_dictionary_value(
+                        currency_rates, [salary_currency_original, "Nominal"]
+                    )
+                    currency_rate = currency_value / currency_nominal if currency_value and currency_nominal else None
+                    salary_start = round((salary_start * currency_rate), 2) if salary_start and currency_rate else None
+                    salary_stop = round((salary_stop * currency_rate), 2) if salary_stop and currency_rate else None
 
                 # Запись зарплаты
                 if salary_start and salary_stop:
@@ -162,14 +150,45 @@ class Vacancy:
                     salary = "0"
 
                 # Требования
-                requirement = "Требования не указаны"
-                if vacancy.get("snippet"):
-                    requirement = vacancy["snippet"].get("requirement")
-                    if requirement is None:
-                        requirement = "Требования не указаны"
+                requirement = cls.get_nested_dictionary_value(vacancy, ["snippet", "requirement"])
 
                 # Формирования объекта класса Vacancy и добавление к списку объектов
                 vacancy_obj = cls(name, url, salary, requirement)
                 objects_list.append(vacancy_obj)
 
         return objects_list
+
+    @staticmethod
+    def get_currency_rates():
+        """Выдает список словарей с курсами валют пользователя из API ЦБ РФ"""
+
+        url = "https://www.cbr-xml-daily.ru//daily_json.js"
+        response = requests.get(url)
+        currency_rates = {}
+        if response.status_code == 200:
+            currency_rates = response.json().get("Valute")
+        currency_rates = currency_rates if currency_rates else {}
+        return currency_rates
+
+    @staticmethod
+    def get_nested_dictionary_value(dictionary: dict, consecutive_keys_list: list) -> int | float | str | None:
+        """Выдает значение в многоуровневом словаре по последовательности ключей"""
+
+        value = None
+        if type(dictionary) is dict and type(consecutive_keys_list) is list:
+            nested_dictionary = dictionary
+            get_next = True
+            key_index = 0
+
+            while get_next and key_index <= len(consecutive_keys_list) - 1:
+                try:
+                    value = nested_dictionary.get(consecutive_keys_list[key_index])
+                    if value:
+                        nested_dictionary = value
+                        key_index += 1
+                    else:
+                        get_next = False
+                except AttributeError:
+                    get_next = False
+                    value = None
+        return value

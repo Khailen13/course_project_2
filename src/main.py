@@ -1,7 +1,7 @@
 from api import HeadHunterAPI
-from file_handler import JSONSaver
+from file_handler import JSONFileHandler
 from utils import filter_vacancies, get_top_vacancies, get_vacancies_by_salary, print_vacancies, sort_vacancies
-from vacancy import Vacancy
+from src.vacancy import Vacancy
 
 # Создание экземпляра класса для работы с API сайтов с вакансиями
 hh_api = HeadHunterAPI()
@@ -12,13 +12,13 @@ hh_vacancies = hh_api.get_vacancies("Python")
 # Преобразование набора данных из JSON в список объектов
 vacancies_list = Vacancy.cast_to_object_list(hh_vacancies)
 
-# Пример работы контструктора класса с одной вакансией
+# Пример работы конструктора класса с одной вакансией
 vacancy = Vacancy(
-    "Python Developer", "<https://hh.ru/vacancy/123456>", "100 000-150 000 руб.", "Требования: опыт работы от 3 лет..."
+    "Python Developer", "https://hh.ru/vacancy/123456", "100 000-150 000 руб.", "Требования: опыт работы от 3 лет..."
 )
 
 # Сохранение информации о вакансиях в файл
-json_saver = JSONSaver()
+json_saver = JSONFileHandler()
 json_saver.add_vacancy(vacancy)
 json_saver.delete_vacancy(vacancy)
 
