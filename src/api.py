@@ -8,13 +8,7 @@ class Parser(ABC):
 
     @abstractmethod
     def __init__(self):
-        """Инициализация атрибутов"""
-
         pass
-
-    # @abstractmethod
-    # def __status_code(self):
-    #     pass
 
     @abstractmethod
     def get_vacancies(self, keyword):

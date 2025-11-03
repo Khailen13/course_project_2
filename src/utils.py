@@ -17,7 +17,9 @@ def filter_vacancies(vacancies_list: list, filter_words: list) -> list:
 def get_vacancies_by_salary(vacancies_list: list, salary_range: str) -> list:
     """Фильтрует список вакансий по условию соответствия зарплаты входному диапазону.
     Если зарплата вакансии указана в виде диапазона,
-    используется среднее арифметическое значение крайних значений этого диапазона."""
+    используется среднее арифметическое значение крайних значений диапазона."""
+
+    salary_range = salary_range.replace("_", "")
 
     number_pattern = re.compile(r"\d+(?:\.\d+)?")
     salary_extreme_values = re.findall(number_pattern, salary_range)
@@ -36,7 +38,7 @@ def sort_vacancies(vacancies_list: list) -> list:
 
 
 def get_top_vacancies(vacancies_list: list, top_n: int) -> list:
-    """Выводит top_n вакансий по зарплате"""
+    """Возвращает top_n вакансий по зарплате"""
 
     top_n_vacancies = vacancies_list[0 : min(len(vacancies_list), top_n)]
     return top_n_vacancies
@@ -45,18 +47,15 @@ def get_top_vacancies(vacancies_list: list, top_n: int) -> list:
 def print_vacancies(vacancies_list: list) -> None:
     """Выводит top_n вакансий по зарплате"""
 
-    wrapper = textwrap.TextWrapper(width=119)
+    wrapper = textwrap.TextWrapper(width=80)
     output_data = "Список вакансий\n\n"
     position = 1
     for vacancy in vacancies_list:
-
         name = "\n".join(line for line in wrapper.wrap(vacancy.name))
         requirement = "\n".join(line for line in wrapper.wrap(vacancy.requirement))
-
         output_data = (
-            output_data
-            + f"№{position}. {name}\nСсылка:{vacancy.url}\n"
-              f"Зарплата: {vacancy.salary_in_rubles}\nТребования: {requirement}\n\n"
+            output_data + f"№{position}. {name}\nСсылка:{vacancy.url}\n"
+            f"Зарплата: {vacancy.salary_in_rubles}\nТребования: {requirement}\n\n"
         )
         position += 1
     print(output_data)
